@@ -24,6 +24,20 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--wall)}
 .menu button::before{left:-18px}
 .menu button::after{right:-18px}
 .menu button:active{transform:scale(.98)}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+.garden h1{background:#fff8e6;border:2px solid #4f7d3a;border-radius:999px;padding:6px 26px;color:#3b3226}
+.garden .hint{background:#fff8e6;color:#3b3226;display:inline-block;padding:4px 14px;border-radius:999px}
+.garden .back,.garden #minil{background:#fff8e6;color:#3b3226;border-radius:999px;padding:4px 14px;width:max-content}
+.garden .back{margin-bottom:10px}
+.garden{justify-content:center}
+.garden section{width:min(92vw,640px)}
+.garden h1{font-size:2rem;padding:10px 36px;margin:0 0 30px}
+.garden .menu{gap:42px;padding:22px 30px}
+.garden .menu button{padding:28px 22px;font-size:1.6rem}
+.garden .menu small{font-size:1rem;margin-top:6px}
+.garden .menu button::before,.garden .menu button::after{top:-12px;bottom:-12px;width:46px;background:radial-gradient(circle at 23px 16px,#fff3d6 16px,transparent 16.5px),radial-gradient(circle at 23px calc(100% - 16px),#fff3d6 16px,transparent 16.5px)}
+.garden .menu button::before{left:-23px}
+.garden .menu button::after{right:-23px}
 .menu small{display:block;font-size:.85rem;opacity:.75;margin-top:2px}
 .wrap{position:relative}
 canvas{width:100%;height:auto;display:block;border-radius:12px;background:var(--floor);touch-action:none}
@@ -50,6 +64,7 @@ input[type=text]{width:100%;font:inherit;padding:8px 12px;border:2px solid var(-
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <h1>강아지 미로찾기</h1>
 
 <section id="s-home">
@@ -240,6 +255,8 @@ var active='home',held=[],timer=null;
 function show(n){
   ['home','game','make','solve','view'].forEach(function(s){$('s-'+s).hidden=s!==n;});
   active=n;held=[];stop();
+  var gd=(n==='home'||n==='view');document.body.classList.toggle('garden',gd);$('bg').hidden=!gd;
+  if(n==='home')drawBg();
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-home]'),function(b){b.addEventListener('click',function(){show('home');});});
 
@@ -518,6 +535,47 @@ $('load').addEventListener('click',function(){
 $('m-play').addEventListener('click',function(){choose(randMaze(),'random');});
 $('m-make').addEventListener('click',function(){newEditor(false);show('make');updEditor();});
 $('m-solve').addEventListener('click',function(){$('smsg').textContent='';show('solve');});
+document.body.classList.add('garden');drawBg();
+window.addEventListener('resize',function(){if(!$('bg').hidden)drawBg();});
+function drawBg(){
+  var cv=$('bg'),w=window.innerWidth,h=window.innerHeight,d=Math.min(2,window.devicePixelRatio||1),s=40;
+  cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+  var x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);
+  var cols=Math.max(3,Math.floor((w-24)/s)),rows=Math.max(3,Math.floor((h-24)/s)),ox=(w-cols*s)/2,oy=(h-rows*s)/2,i,j,R=[],B=[],seen=[],st=[[0,0]];
+  x.fillStyle='#9ccc66';x.fillRect(0,0,w,h);
+  x.fillStyle='#e8dcb0';x.fillRect(ox,oy,cols*s,rows*s);
+  for(j=0;j<rows;j++){R[j]=[];B[j]=[];seen[j]=[];for(i=0;i<cols;i++){R[j][i]=1;B[j][i]=1;seen[j][i]=0;}}
+  seen[0][0]=1;
+  while(st.length){
+    var c=st[st.length-1],o=[];
+    if(c[0]>0&&!seen[c[1]][c[0]-1])o.push(0);
+    if(c[0]<cols-1&&!seen[c[1]][c[0]+1])o.push(1);
+    if(c[1]>0&&!seen[c[1]-1][c[0]])o.push(2);
+    if(c[1]<rows-1&&!seen[c[1]+1][c[0]])o.push(3);
+    if(!o.length){st.pop();continue;}
+    var k=o[Math.floor(Math.random()*o.length)],nx=c[0],ny=c[1];
+    if(k===0){nx--;R[ny][nx]=0;}else if(k===1){R[ny][nx]=0;nx++;}else if(k===2){ny--;B[ny][nx]=0;}else{B[ny][nx]=0;ny++;}
+    seen[ny][nx]=1;st.push([nx,ny]);
+  }
+  for(j=0;j<rows;j++)for(i=0;i<cols;i++){
+    if(i<cols-1&&Math.random()<.12)R[j][i]=0;
+    if(j<rows-1&&Math.random()<.12)B[j][i]=0;
+  }
+  var p=new Path2D();
+  p.rect(ox,oy,cols*s,rows*s);
+  for(j=0;j<rows;j++)for(i=0;i<cols;i++){
+    if(i<cols-1&&R[j][i]){p.moveTo(ox+(i+1)*s,oy+j*s);p.lineTo(ox+(i+1)*s,oy+(j+1)*s);}
+    if(j<rows-1&&B[j][i]){p.moveTo(ox+i*s,oy+(j+1)*s);p.lineTo(ox+(i+1)*s,oy+(j+1)*s);}
+  }
+  x.lineCap='square';x.lineJoin='miter';
+  x.strokeStyle='#4f7d3a';x.lineWidth=18;x.stroke(p);
+  x.strokeStyle='#5f9448';x.lineWidth=10;x.stroke(p);
+  var n,m=Math.floor(cols*rows/6);
+  for(n=0;n<m;n++){
+    x.fillStyle=n%2?'#f26b7a':'#ffd34d';
+    x.beginPath();x.arc(ox+Math.floor(Math.random()*(cols+1))*s,oy+Math.floor(Math.random()*(rows+1))*s,3,0,7);x.fill();
+  }
+}
 })();
 </script>
 </body>
