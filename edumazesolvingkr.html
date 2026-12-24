@@ -51,6 +51,8 @@ canvas{width:100%;height:auto;display:block;border-radius:12px;background:var(--
 .tools button.on{border-color:var(--wall);background:var(--wall);color:#fff}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .status{margin:8px 0;font-size:.95rem}
+.status.warn{color:#d9362b;font-weight:bold}
+.row button:disabled{opacity:.45;cursor:not-allowed}
 textarea{width:100%;height:150px;font:14px/1.15 ui-monospace,Menlo,Consolas,monospace;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:8px;resize:vertical;white-space:pre}
 .msg{min-height:1.4em;font-size:.95rem}
 #minil{font-size:.95rem;display:flex;align-items:center;gap:4px}
@@ -106,17 +108,17 @@ input[type=text]{width:100%;font:inherit;padding:8px 12px;border:2px solid var(-
     <button type="button" data-t="end">도착점</button>
   </div>
   <canvas id="mc" width="560" height="560"></canvas>
-  <div class="row"><button id="blank" type="button">모두 길로</button><button id="full" type="button">모두 벽으로</button></div>
+  
   <div class="status" id="mstat"></div>
   <textarea id="mtext" readonly aria-label="미로 텍스트"></textarea>
-  <div class="row"><button id="copy" type="button">텍스트 복사</button><span class="msg" id="cmsg"></span></div>
+  <div class="row"><button id="copy" type="button">미로복사하기</button><span class="msg" id="cmsg"></span></div>
 </section>
 
 <section id="s-solve" hidden>
   <button class="back" type="button" data-home>← 처음으로</button>
   <p class="hint">받은 미로 텍스트를 붙여넣어 주세요 (#은 벽, .은 길, S 출발, G 도착)</p>
   <textarea id="stext" aria-label="미로 텍스트 붙여넣기" spellcheck="false"></textarea>
-  <div class="row"><button id="load" type="button">불러오기</button><button id="sample" type="button">예시 넣기</button></div>
+  <div class="row"><button id="load" type="button">미로풀기</button><button id="sample" type="button">예시 넣기</button></div>
   <div class="msg" id="smsg"></div>
 </section>
 
@@ -486,9 +488,11 @@ function newEditor(full){
 function updEditor(){
   draw($('mc').getContext('2d'),E,{x:E.s[0],y:E.s[1],d:1},true);
   E.title=$('mtitle').value.trim();
-  $('mtext').value=toText(E);
   var d=bfs(E);
-  $('mstat').textContent=d<0?'⚠ 출발점에서 도착점까지 길이 이어지지 않아요.':'✓ 풀 수 있는 미로예요. 최단 '+d+'칸이에요.';
+  $('mtext').value=d<0?'':toText(E);
+  $('copy').disabled=d<0;
+  $('mstat').className='status'+(d<0?' warn':'');
+  $('mstat').textContent=d<0?'⚠ 출발점에서 도착점까지 길이 이어지지 않는 미로입니다!':'✓ 풀 수 있는 미로예요. 최단 '+d+'칸이에요.';
   $('cmsg').textContent='';
 }
 function paint(e,first){
@@ -512,9 +516,9 @@ $('tools').addEventListener('click',function(e){
   tool=t;Array.prototype.forEach.call($('tools').children,function(b){b.classList.toggle('on',b===e.target);});
 });
 $('mtitle').addEventListener('input',updEditor);
-$('blank').addEventListener('click',function(){newEditor(false);updEditor();});
-$('full').addEventListener('click',function(){newEditor(true);updEditor();});
+
 $('copy').addEventListener('click',function(){
+  if(bfs(E)<0)return;
   var t=$('mtext');
   function fallback(){t.focus();t.select();var ok=false;try{ok=document.execCommand('copy');}catch(x){}
     $('cmsg').textContent=ok?'복사했어요!':'글자를 선택해 두었어요. 직접 복사해 주세요.';}
@@ -528,11 +532,11 @@ $('sample').addEventListener('click',function(){$('stext').value=SAMPLE;$('smsg'
 $('load').addEventListener('click',function(){
   var r=parse($('stext').value);
   if(r.err){$('smsg').textContent='⚠ '+r.err;return;}
-  $('smsg').textContent='';choose(r.maze,'solve');
+  $('smsg').textContent='';view='fp';startGame(r.maze,'solve');
 });
 
 /* ---------- 메뉴 ---------- */
-$('m-play').addEventListener('click',function(){choose(randMaze(),'random');});
+$('m-play').addEventListener('click',function(){view='top';startGame(randMaze(),'random');});
 $('m-make').addEventListener('click',function(){newEditor(false);show('make');updEditor();});
 $('m-solve').addEventListener('click',function(){$('smsg').textContent='';show('solve');});
 document.body.classList.add('garden');drawBg();
